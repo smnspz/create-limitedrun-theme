@@ -443,7 +443,9 @@ async function confirm(message: string): Promise<boolean> {
  * Run the scaffolder: resolve the target directory and starter template
  * (from flags/positionals or interactive prompts), copy the template plus the
  * shared store mock, write `package.json` / `README.md` / `AGENTS.md` /
- * `CLAUDE.md`, and optionally run `npm install` and `git init`.
+ * `CLAUDE.md`, and optionally run `npm install` and `git init`. Without a TTY
+ * it never prompts: the directory and `--template` (or `--yes`) are required,
+ * and install / git only run when their flags ask for them.
  *
  * @returns a promise that resolves once the theme has been created
  */
@@ -464,8 +466,20 @@ async function main(): Promise<void> {
 
   p.intro('create-limitedrun-theme');
 
+  // Detect whether clack prompts can read input at all
+  const interactive = Boolean(process.stdin.isTTY);
+
   // Resolve the target directory, prompting if none was given
   let dir = positionals[0];
+
+  // Check for a missing directory without a TTY to prompt on
+  if (!dir && !interactive) {
+    p.cancel('Non-interactive run: pass the target directory.');
+    process.exit(1);
+  }
+
+  // else
+
   if (!dir) {
     const answer = await p.text({
       message: 'Where should the theme live?',
@@ -491,6 +505,16 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
+  // Check for an unresolved template without a TTY to pick it
+  if (!templateId && !values.yes && !interactive) {
+    p.cancel(
+      `Non-interactive run: pass --template (${TEMPLATES.map((t) => t.id).join(', ')}) or --yes.`,
+    );
+    process.exit(1);
+  }
+
+  // else
+
   // Otherwise prompt for it (or default to skeleton under --yes)
   if (!templateId) {
     if (values.yes) {
@@ -506,17 +530,17 @@ async function main(): Promise<void> {
     }
   }
 
-  // Decide install / git from flags, --yes, or a prompt
+  // Decide install / git from flags, --yes, or a prompt when interactive
   const doInstall = values['no-install']
     ? false
     : values.install || values.yes
       ? true
-      : await confirm('Install dependencies with npm?');
+      : interactive && (await confirm('Install dependencies with npm?'));
   const doGit = values['no-git']
     ? false
     : values.git || values.yes
       ? true
-      : await confirm('Initialize a git repository?');
+      : interactive && (await confirm('Initialize a git repository?'));
 
   // Copy the template, then overlay the shared store mock and .gitignore
   const s = p.spinner();

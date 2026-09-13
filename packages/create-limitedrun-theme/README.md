@@ -61,6 +61,10 @@ Options:
 `--yes` makes it non-interactive for CI. `directory` may be nested and is created
 if missing; it must not already exist.
 
+Without a TTY (CI, piped runs) the scaffolder never prompts: `directory` and
+`--template` (or `--yes`) are required, and `npm install` / `git init` only run
+when `--install` / `--git` (or `--yes`) ask for them.
+
 ## After scaffolding
 
 ```sh

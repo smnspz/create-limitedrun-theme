@@ -8,6 +8,28 @@ import { describe, expect, it } from 'vitest';
 const BIN = path.join(fileURLToPath(new URL('.', import.meta.url)), '../dist/bin.js');
 const TEMPLATE_IDS = ['skeleton', 'telescope', 'hyde', 'binoculars', 'winter', 'winter-peak'];
 
+/**
+ * Run the built CLI raw (no --yes, piped stdio so there is no TTY) and
+ * collect its exit code plus merged output.
+ *
+ * @param args - CLI arguments.
+ * @returns the exit code and combined stdout/stderr text.
+ */
+function scaffoldRaw(args: string[]): { code: number; output: string } {
+  if (!existsSync(BIN)) {
+    throw new Error('build the package first: npm run build -w create-limitedrun-theme');
+  }
+
+  // Run the child and treat any non-zero exit as a thrown result
+  try {
+    const stdout = execFileSync('node', [BIN, ...args], { encoding: 'utf8' });
+    return { code: 0, output: stdout };
+  } catch (err) {
+    const e = err as { status?: number; stdout?: string; stderr?: string };
+    return { code: e.status ?? 1, output: `${e.stdout ?? ''}${e.stderr ?? ''}` };
+  }
+}
+
 function scaffold(name: string, args: string[] = []): string {
   if (!existsSync(BIN)) {
     throw new Error('build the package first: npm run build -w create-limitedrun-theme');
@@ -41,6 +63,27 @@ describe('create-limitedrun-theme', () => {
 
   it('rejects an unknown --template', () => {
     expect(() => scaffold('x', ['--template', 'nope'])).toThrow();
+  });
+
+  it('rejects a missing directory when non-interactive', () => {
+    const run = scaffoldRaw(['--no-install', '--no-git']);
+    expect(run.code).not.toBe(0);
+    expect(run.output).toContain('pass the target directory');
+  });
+
+  it('requires an explicit template when non-interactive', () => {
+    const dir = path.join(mkdtempSync(path.join(tmpdir(), 'lr-scaffold-')), 'x');
+    const run = scaffoldRaw([dir, '--no-install', '--no-git']);
+    expect(run.code).not.toBe(0);
+    expect(run.output).toContain('pass --template');
+  });
+
+  it('scaffolds fully specified without a TTY or --yes', () => {
+    const dir = path.join(mkdtempSync(path.join(tmpdir(), 'lr-scaffold-')), 'plain');
+    const run = scaffoldRaw([dir, '--template', 'hyde', '--no-install', '--no-git']);
+    expect(run.code).toBe(0);
+    expect(existsSync(path.join(dir, 'layouts/default.html'))).toBe(true);
+    expect(existsSync(path.join(dir, 'node_modules'))).toBe(false);
   });
 
   for (const id of TEMPLATE_IDS) {

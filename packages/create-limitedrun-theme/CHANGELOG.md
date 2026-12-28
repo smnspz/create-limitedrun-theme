@@ -1,5 +1,12 @@
 # create-limitedrun-theme
 
+## 0.2.1
+
+### Patch Changes
+
+- 0c80195: Non-TTY runs no longer crash inside clack prompts (`uv_tty_init EINVAL`). The scaffolder now refuses to prompt without a TTY: the directory and `--template` (or `--yes`) are required, and `npm install` / `git init` happen only when their flags (or `--yes`) ask for them.
+- 981a3c2: Scaffolded theme READMEs now include a "Production quirks" section documenting known LR renderer gotchas: blind debugging, upload/activation flow, flat-zip layout, the 16-template requirement, `<meta name="description">` and cart-overlay crashers, the native font/image pipeline, undocumented objects, the native newsletter endpoint, zip integrity checks, and a bisection playbook.
+
 ## 0.2.0
 
 ### Minor Changes
